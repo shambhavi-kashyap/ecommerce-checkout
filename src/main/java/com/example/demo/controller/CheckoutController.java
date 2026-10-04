@@ -2,12 +2,10 @@ package com.example.demo.controller;
 
 import com.example.demo.entity.*;
 import com.example.demo.repository.*;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
 import java.util.Optional;
 
 @RestController
@@ -20,7 +18,6 @@ public class CheckoutController {
     private final OrderLineRepository orderLineRepository;
     private final CouponRepository couponRepository;
     private final IdempotencyKeyRepository idempotencyKeyRepository;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public CheckoutController(CartRepository cartRepository, ProductRepository productRepository, 
                               OrderRepository orderRepository, OrderLineRepository orderLineRepository, 
@@ -36,13 +33,14 @@ public class CheckoutController {
     @PostMapping
     @Transactional
     public ResponseEntity<?> checkout(@RequestHeader("Idempotency-Key") String idempotencyKey, 
-                                      @RequestBody CheckoutRequest request) throws Exception {
+                                      @RequestBody CheckoutRequest request) {
         
         Optional<IdempotencyKey> existingKey = idempotencyKeyRepository.findById(idempotencyKey);
         if (existingKey.isPresent()) {
             IdempotencyKey key = existingKey.get();
-            Map<String, Object> savedBody = objectMapper.readValue(key.getResponseBody(), Map.class);
-            return ResponseEntity.status(key.getStatusCode()).body(savedBody);
+            return ResponseEntity.status(key.getStatusCode())
+                    .header("Content-Type", "application/json")
+                    .body(key.getResponseBody());
         }
 
         Optional<Cart> cartOpt = cartRepository.findById(request.cartId());
@@ -101,22 +99,23 @@ public class CheckoutController {
             couponRepository.save(coupon);
         }
 
-        Map<String, Object> successPayload = Map.of(
-                "status", "SUCCESS",
-                "order_id", order.getId(),
-                "gross_cents", grossCents,
-                "discount_cents", discountCents,
-                "net_cents", netCents
-        );
+        String successPayload = String.format("{\"status\":\"SUCCESS\",\"order_id\":\"%s\",\"gross_cents\":%d,\"discount_cents\":%d,\"net_cents\":%d}", 
+                order.getId(), grossCents, discountCents, netCents);
+                
+        idempotencyKeyRepository.save(new IdempotencyKey(idempotencyKey, successPayload, 200));
         
-        idempotencyKeyRepository.save(new IdempotencyKey(idempotencyKey, objectMapper.writeValueAsString(successPayload), 200));
-        return ResponseEntity.ok(successPayload);
+        return ResponseEntity.ok()
+                .header("Content-Type", "application/json")
+                .body(successPayload);
     }
 
-    private ResponseEntity<?> saveAndReturnError(String key, int status, String errorCode) throws Exception {
-        Map<String, String> errorBody = Map.of("error_code", errorCode);
-        idempotencyKeyRepository.save(new IdempotencyKey(key, objectMapper.writeValueAsString(errorBody), status));
-        return ResponseEntity.status(status).body(errorBody);
+    private ResponseEntity<?> saveAndReturnError(String key, int status, String errorCode) {
+        String errorBody = String.format("{\"error_code\":\"%s\"}", errorCode);
+        idempotencyKeyRepository.save(new IdempotencyKey(key, errorBody, status));
+        
+        return ResponseEntity.status(status)
+                .header("Content-Type", "application/json")
+                .body(errorBody);
     }
 
     public record CheckoutRequest(String cartId, String couponCode) {}

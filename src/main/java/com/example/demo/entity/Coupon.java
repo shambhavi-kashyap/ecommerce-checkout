@@ -12,7 +12,7 @@ public class Coupon {
     private Integer milestone;
     
     private Integer discountPct;
-    private String status = "AVAILABLE"; 
+    private String status = "AVAILABLE"; // ACTIVE or REDEEMED
     private String redeemedOrderId;
 
     public Coupon() {}
@@ -23,6 +23,9 @@ public class Coupon {
     }
 
     public String getCode() { return code; }
+    
+    public Integer getMilestone() { return milestone; } 
+    
     public Integer getDiscountPct() { return discountPct; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
