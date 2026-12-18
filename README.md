@@ -21,7 +21,11 @@ The server will start on port `8080`. The H2 database console is available at `h
 ### Running Automated Tests
 The test suite includes integration tests verifying that idempotency prevents duplicate orders and double-charged inventory.
 ```bash
+# On Windows
 .\gradlew test
+
+# On Mac/Linux
+./gradlew test
 ```
 
 ## API Endpoints Overview
