@@ -7,7 +7,7 @@
 
 ## Ambiguities and Semantics Selected
 * **Cart Pricing Validation:** I decided that adding an item to a cart does *not* lock its price or reserve inventory. Price and inventory are evaluated strictly at the moment of checkout.
-* **Coupon Math:** The spec requires a "10% off" coupon. I implemented this as a percentage-based discount applied to the gross total, rounding down to the nearest cent (`Math.floor`) to favor the store and ensure deterministic integer math.
+* **Coupon Math:** Coupons apply a 10% discount. I implemented this as a percentage-based discount applied to the gross total, rounding down to the nearest cent (`Math.floor`) to favor the store and ensure deterministic integer math.
 
 ## Material Design Decisions
 
@@ -27,7 +27,7 @@
 2. Database-level Pessimistic Write Locks.
 **Choice:** Database Pessimistic Write Locks (`@Lock(LockModeType.PESSIMISTIC_WRITE)`).
 **Why:** Java-level locks do not scale across multiple service instances. Database-level row locking forces concurrent transactions for the same product to queue up and execute sequentially, guaranteeing no dirty reads.
-**Consequences:** Slightly slower checkout for highly contested items, but 100% data integrity.
+**Consequences:** Slightly slower checkout for highly contested items, but strong data integrity.
 
 ### Decision: Money and Rounding Rules
 **Context:** Floating point arithmetic (like `double` or `float`) introduces precision errors.
@@ -42,8 +42,5 @@
 **Implemented:** ACID transactions, pessimistic locking, idempotency keys, inventory constraints, percentage discounting, and admin coupon generation.
 **Deferred:** Real JWT authentication (used a mock `x-admin` header instead) and background expiration of abandoned carts.
 
-## AI Use
-AI was used to scaffold the boilerplate for Spring Boot and generate the initial H2 database configuration.
-
-## Next Two Hours
-If given another two hours, I would implement a `GET /orders/{id}` endpoint and add a strict schema validation library (like `jakarta.validation`) for all inbound API requests.
+## Future Improvements
+In future, I would implement a `GET /orders/{id}` endpoint and add a strict schema validation library (like `jakarta.validation`) for all inbound API requests.
